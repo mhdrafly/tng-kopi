@@ -65,6 +65,7 @@ const db = window.supabase.createClient(
 const $ = id => document.getElementById(id);
 const KOLOM = ["kategori","nama","deskripsi","harga","gambar"];
 let idEdit = null, foto = null, fotoBerubah = false;
+const info = t => $("pesan").textContent = t;
 
 function gambarPotongan() {
   if (!foto) return;
