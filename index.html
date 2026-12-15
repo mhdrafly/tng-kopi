@@ -11,7 +11,7 @@ body{font-family:'DM Sans',sans-serif;color:#1d1a16;background:#8f9069;padding:1
 main{max-width:980px;margin:auto;background:#fff;padding:0 24px 32px}
 h2,h3,.logo{font-family:'DM Serif Display',serif;font-weight:400}
 header{text-align:center;padding:40px 0 24px}
-.logo{font-size:clamp(5rem,20vw,9rem);line-height:1}
+.logo{font-size:clamp(5rem,20vw,9rem);line-height:1;margin-bottom:28px}
 h2{text-align:center;font-style:italic;font-size:2.2rem;margin:36px auto 20px;border-bottom:1px solid #8f9069;width:200px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:28px 20px}
 article{display:flex;gap:14px;align-items:center}
@@ -22,6 +22,7 @@ button,.wa{font:700 .9rem 'DM Sans',sans-serif;background:#1d1a16;color:#fff;bor
 .qty{display:flex;gap:10px;align-items:center;margin-top:8px}
 .qty button{width:34px;padding:6px 0}
 footer{text-align:center;margin-top:44px;line-height:1.8}
+#status{text-align:center}
 #bar{position:fixed;left:0;right:0;bottom:0;background:#1d1a16;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:14px 20px;gap:12px}
 #bar .wa{background:#fff;color:#1d1a16}
 #bar[hidden]{display:none}
@@ -33,6 +34,7 @@ footer{text-align:center;margin-top:44px;line-height:1.8}
   <div class="logo">tng.</div>
   <p>Kopi dan minuman segar, dibuat saat kamu pesan.</p>
 </header>
+<p id="status">Memuat menu...</p>
 <h2>Kopi</h2><div class="grid" id="g-kopi"></div>
 <h2>Non-Kopi</h2><div class="grid" id="g-non"></div>
 <footer>
@@ -49,21 +51,58 @@ const NOMOR_WA = "6281234567890";
 const SUPABASE_URL = "https://gtbvsuzhibcnopbowqds.supabase.co";
 const SUPABASE_KEY = "sb_publishable_axDulp_OLntU04L8G3JMkA_jZl-yM-k";
 
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-let MENU = [], jumlah = [];
+let db, MENU = [], jumlah = [];
 const rp = n => "Rp " + n.toLocaleString("id-ID");
+const status = teks => document.getElementById("status").textContent = teks;
 
 async function muatMenu() {
-  const { data, error } = await db.from("menu").select("*").order("id");
-  if (error) {
-    document.getElementById("g-kopi").textContent = "Menu gagal dimuat: " + error.message;
-    return;
+  try {
+    db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const { data, error } = await db.from("menu").select("*").order("id");
+    if (error) throw error;
+    MENU = data;
+    jumlah = MENU.map(() => 0);
+    status(MENU.length ? "" : "Menu masih kosong. Cek tabel menu dan izin bacanya di Supabase.");
+    MENU.forEach((m, i) => {
+      document.getElementById("g-" + m.kategori).insertAdjacentHTML("beforeend",
+        `<article><img src="img/${m.gambar}.jpg" alt="${m.nama}"><div><h3>${m.nama}</h3><p>${m.deskripsi}</p>
+         <span class="harga">${rp(m.harga)}</span>
+         <div class="qty"><button onclick="ubah(${i},-1)" aria-label="Kurangi ${m.nama}">−</button>
+         <b id="q${i}">0</b><button onclick="ubah(${i},1)" aria-label="Tambah ${m.nama}">+</button></div></div></article>`);
+    });
+  } catch (e) {
+    status("Menu gagal dimuat: " + e.message);
   }
-  MENU = data;
-  jumlah = MENU.map(() => 0);
+}
+
+function ringkasan() {
+  let total = 0, gelas = 0, baris = [];
   MENU.forEach((m, i) => {
-    document.getElementById("g-" + m.kategori).insertAdjacentHTML("beforeend",
-      `<article><img src="img/${m.gambar}.jpg" alt="${m.nama}"><div><h3>${m.nama}</h3><p>${m.deskripsi}</p>
-       <span class="harga">${rp(m.harga)}</span>
-       <div class="qty"><button onclick="ubah(${i},-1)" aria-label="Kurangi ${m.nama}">−</button>
-       <b id="q${i}">0</b><button onclick="ubah(${i},1)" aria-label="Tambah ${m.nama}">+</button></div></div>
+    if (!jumlah[i]) return;
+    total += m.harga * jumlah[i];
+    gelas += jumlah[i];
+    baris.push(`${jumlah[i]}x ${m.nama}`);
+  });
+  return { total, gelas, baris };
+}
+
+function ubah(i, d) {
+  jumlah[i] = Math.max(0, jumlah[i] + d);
+  document.getElementById("q" + i).textContent = jumlah[i];
+  const { total, gelas, baris } = ringkasan();
+  document.getElementById("bar").hidden = !gelas;
+  document.getElementById("total").textContent = `${gelas} gelas, ${rp(total)}`;
+  const pesan = `Halo TNG, saya mau pesan:\n${baris.join("\n")}\nTotal: ${rp(total)}`;
+  document.getElementById("kirim").href = `https://wa.me/${NOMOR_WA}?text=${encodeURIComponent(pesan)}`;
+}
+
+document.getElementById("kirim").addEventListener("click", async () => {
+  const { total, baris } = ringkasan();
+  const { error } = await db.from("pesanan").insert({ item: baris.join(", "), total });
+  if (error) console.error(error);
+});
+
+muatMenu();
+</script>
+</body>
+</html>
