@@ -16,7 +16,8 @@ li span{flex:1}
 li button{width:auto;margin:0}
 ul{list-style:none;padding:0}
 .hapus{background:#a32b1f}
-#pesan{color:#a32b1f}
+#pesan{position:fixed;left:14px;right:14px;bottom:14px;margin:0;padding:14px;background:#fff3cd;border:2px solid #a32b1f;border-radius:8px;text-align:center;z-index:9}
+#pesan:empty{display:none}
 </style>
 </head>
 <body>
@@ -168,6 +169,15 @@ $("login").onsubmit = async e => {
 
 $("form").onsubmit = async e => {
   e.preventDefault();
+  const tombol = e.submitter;
+  if (tombol) tombol.disabled = true;
+  info("Menyimpan...");
+  try { await simpan(); }
+  catch (err) { info("Gagal: " + err.message); }
+  finally { if (tombol) tombol.disabled = false; }
+};
+
+async function simpan() {
   const isi = Object.fromEntries(KOLOM.map(k => [k, $(k).value.trim()]));
   isi.harga = Number(isi.harga);
   if (!foto && !isi.gambar) return info("Pilih foto menu dulu.");
@@ -185,8 +195,8 @@ $("form").onsubmit = async e => {
   if (!data.length) return info("Gagal: akun ini bukan admin.");
   info("Menu tersimpan.");
   kosongkan();
-  muat();
-};
+  await muat();
+}
 
 $("batal").onclick = kosongkan;
 $("keluar").onclick = async () => { await db.auth.signOut(); tampil(false); };
