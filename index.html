@@ -6,29 +6,24 @@
 <title>TNG Coffee | Menu & Pesan</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{--sage:#8f9069;--ink:#1d1a16;--kopi:#5a3618;--putih:#fff}
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{font-family:'DM Sans',sans-serif;color:var(--ink);background:var(--sage);padding:14px 14px 90px}
-main{max-width:980px;margin:auto;background:var(--putih);padding:0 24px 32px}
-h1,h2,h3,.logo{font-family:'DM Serif Display',serif;font-weight:400}
+body{font-family:'DM Sans',sans-serif;color:#1d1a16;background:#8f9069;padding:14px 14px 90px}
+main{max-width:980px;margin:auto;background:#fff;padding:0 24px 32px}
+h2,h3,.logo{font-family:'DM Serif Display',serif;font-weight:400}
 header{text-align:center;padding:40px 0 24px}
 .logo{font-size:clamp(5rem,20vw,9rem);line-height:1}
-header p{margin:8px 0 20px}
-nav a{color:var(--ink);margin:0 12px;font-weight:700}
-h2{text-align:center;font-style:italic;font-size:2.2rem;margin:36px auto 20px;border-bottom:1px solid var(--sage);width:200px}
+h2{text-align:center;font-style:italic;font-size:2.2rem;margin:36px auto 20px;border-bottom:1px solid #8f9069;width:200px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:28px 20px}
 article{display:flex;gap:14px;align-items:center}
 article img{width:105px;height:150px;object-fit:contain;mix-blend-mode:multiply}
-h3{font-size:1.2rem}
 article p{font-size:.92rem;margin:4px 0 8px}
-.harga{font-weight:700;color:var(--kopi)}
-button,.wa{font:700 .9rem 'DM Sans',sans-serif;background:var(--ink);color:#fff;border:0;border-radius:99px;padding:8px 16px;cursor:pointer;text-decoration:none}
+.harga{font-weight:700;color:#5a3618}
+button,.wa{font:700 .9rem 'DM Sans',sans-serif;background:#1d1a16;color:#fff;border:0;border-radius:99px;padding:8px 16px;cursor:pointer;text-decoration:none}
 .qty{display:flex;gap:10px;align-items:center;margin-top:8px}
 .qty button{width:34px;padding:6px 0}
 footer{text-align:center;margin-top:44px;line-height:1.8}
-#bar{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:14px 20px;gap:12px}
-#bar .wa{background:#fff;color:var(--ink)}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#1d1a16;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:14px 20px;gap:12px}
+#bar .wa{background:#fff;color:#1d1a16}
 #bar[hidden]{display:none}
 </style>
 </head>
@@ -37,58 +32,38 @@ footer{text-align:center;margin-top:44px;line-height:1.8}
 <header>
   <div class="logo">tng.</div>
   <p>Kopi dan minuman segar, dibuat saat kamu pesan.</p>
-  <nav><a href="#kopi">Kopi</a><a href="#non">Non-Kopi</a><a href="#kontak">Kontak</a></nav>
 </header>
-<h2 id="kopi">Kopi</h2><div class="grid" id="g-kopi"></div>
-<h2 id="non">Non-Kopi</h2><div class="grid" id="g-non"></div>
-<footer id="kontak">
+<h2>Kopi</h2><div class="grid" id="g-kopi"></div>
+<h2>Non-Kopi</h2><div class="grid" id="g-non"></div>
+<footer>
   <h2>Kontak</h2>
   <p>Alamat: (isi alamat toko)<br>Jam buka: (isi jam buka)</p>
 </footer>
 </main>
 <div id="bar" hidden><span id="total"></span><a class="wa" id="kirim" target="_blank" rel="noopener">Pesan via WhatsApp</a></div>
-<script>
-// GANTI dengan nomor WhatsApp toko (awali 62, tanpa + atau spasi)
-const NOMOR_WA = "6281234567890";
 
-// Ubah menu dan harga di sini: [kategori, nama, deskripsi, harga, gambar]
-const MENU = [
-  ["kopi","Iced Americano","Kopi hitam klasik dengan es",15000,"americano"],
-  ["kopi","Iced Sanger","Kopi susu khas Aceh yang creamy",18000,"sanger"],
-  ["kopi","Kopi Susu Gula Aren","Espresso, susu segar & gula aren",20000,"aren"],
-  ["non","Iced Chocolate","Cokelat pekat dan lembut",22000,"cokelat"],
-  ["non","Iced Matcha Latte","Matcha Jepang dengan susu",22000,"matcha"],
-  ["non","Iced Taro Latte","Rasa talas ungu yang manis",22000,"taro"],
-  ["non","Iced Lychee Tea","Teh segar dengan buah leci",18000,"leci"],
-  ["non","Iced Lemon Tea","Teh segar dengan perasan lemon",18000,"lemon"],
-  ["non","Classic Iced Tea","Es teh manis klasik",10000,"teh"]
-];
-const jumlah = MENU.map(() => 0);
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// GANTI dengan nomor WhatsApp toko
+const NOMOR_WA = "6281234567890";
+const SUPABASE_URL = "https://gtbvsuzhibcnopbowqds.supabase.co";
+const SUPABASE_KEY = "sb_publishable_axDulp_OLntU04L8G3JMkA_jZl-yM-k";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let MENU = [], jumlah = [];
 const rp = n => "Rp " + n.toLocaleString("id-ID");
 
-MENU.forEach(([kat, nama, desk, harga, img], i) => {
-  document.getElementById("g-" + kat).insertAdjacentHTML("beforeend",
-    `<article><img src="img/${img}.jpg" alt="${nama}"><div><h3>${nama}</h3><p>${desk}</p>
-     <span class="harga">${rp(harga)}</span>
-     <div class="qty"><button onclick="ubah(${i},-1)" aria-label="Kurangi ${nama}">−</button>
-     <b id="q${i}">0</b><button onclick="ubah(${i},1)" aria-label="Tambah ${nama}">+</button></div></div></article>`);
-});
-
-function ubah(i, d) {
-  jumlah[i] = Math.max(0, jumlah[i] + d);
-  document.getElementById("q" + i).textContent = jumlah[i];
-  let total = 0, gelas = 0, baris = [];
-  MENU.forEach((m, k) => {
-    if (!jumlah[k]) return;
-    total += m[3] * jumlah[k];
-    gelas += jumlah[k];
-    baris.push(`${jumlah[k]}x ${m[1]}`);
-  });
-  document.getElementById("bar").hidden = !gelas;
-  document.getElementById("total").textContent = `${gelas} gelas, ${rp(total)}`;
-  const pesan = `Halo TNG, saya mau pesan:\n${baris.join("\n")}\nTotal: ${rp(total)}`;
-  document.getElementById("kirim").href = `https://wa.me/${NOMOR_WA}?text=${encodeURIComponent(pesan)}`;
-}
-</script>
-</body>
-</html>
+async function muatMenu() {
+  const { data, error } = await db.from("menu").select("*").order("id");
+  if (error) {
+    document.getElementById("g-kopi").textContent = "Menu gagal dimuat: " + error.message;
+    return;
+  }
+  MENU = data;
+  jumlah = MENU.map(() => 0);
+  MENU.forEach((m, i) => {
+    document.getElementById("g-" + m.kategori).insertAdjacentHTML("beforeend",
+      `<article><img src="img/${m.gambar}.jpg" alt="${m.nama}"><div><h3>${m.nama}</h3><p>${m.deskripsi}</p>
+       <span class="harga">${rp(m.harga)}</span>
+       <div class="qty"><button onclick="ubah(${i},-1)" aria-label="Kurangi ${m.nama}">−</button>
+       <b id="q${i}">0</b><button onclick="ubah(${i},1)" aria-label="Tambah ${m.nama}">+</button></div></div>
