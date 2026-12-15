@@ -41,9 +41,10 @@ ul{list-style:none;padding:0}
     <label>Foto menu <input id="foto" type="file" accept="image/*"></label>
     <div id="potong" hidden>
       <canvas id="kanvas" width="420" height="600" style="width:210px;display:block;margin:0 auto 10px;border:1px dashed #888"></canvas>
-      <label>Perbesar <input id="zoom" type="range" min="1" max="4" step="0.01" value="1"></label>
+      <label>Perbesar <input id="zoom" type="range" min="0.5" max="4" step="0.01" value="1"></label>
       <label>Geser kiri-kanan <input id="gx" type="range" min="0" max="100" value="50"></label>
       <label>Geser atas-bawah <input id="gy" type="range" min="0" max="100" value="50"></label>
+      <button type="button" id="unduh">Unduh foto</button>
     </div>
     <button>Simpan</button>
     <button type="button" id="batal">Kosongkan form</button>
@@ -62,7 +63,7 @@ const db = window.supabase.createClient(
 );
 const $ = id => document.getElementById(id);
 const KOLOM = ["kategori","nama","deskripsi","harga","gambar"];
-let idEdit = null, foto = null;
+let idEdit = null, foto = null, fotoBerubah = false;
 
 function gambarPotongan() {
   if (!foto) return;
@@ -73,31 +74,48 @@ function gambarPotongan() {
   c.fillRect(0, 0, k.width, k.height);
   c.drawImage(foto, (k.width - w) * $("gx").value / 100, (k.height - h) * $("gy").value / 100, w, h);
 }
-["zoom","gx","gy"].forEach(id => $(id).oninput = gambarPotongan);
+["zoom","gx","gy"].forEach(id => $(id).oninput = () => { fotoBerubah = true; gambarPotongan(); });
 
-$("foto").onchange = () => {
-  const file = $("foto").files[0];
+let urutan = 0;
+function muatFoto(src, baru) {
+  const giliran = ++urutan;
   foto = null;
+  fotoBerubah = false;
   $("potong").hidden = true;
-  if (!file) return;
   const img = new Image();
+  img.crossOrigin = "anonymous";
   img.onload = () => {
+    if (giliran !== urutan) return;
     foto = img;
+    fotoBerubah = baru;
     $("zoom").value = 1; $("gx").value = 50; $("gy").value = 50;
     $("potong").hidden = false;
     gambarPotongan();
-    URL.revokeObjectURL(img.src);
   };
-  img.onerror = () => info("Foto tidak bisa dibaca. Pakai JPG atau PNG.");
-  img.src = URL.createObjectURL(file);
+  img.onerror = () => { if (giliran === urutan) info("Foto tidak bisa dibaca. Pakai JPG atau PNG."); };
+  img.src = src;
+}
+
+$("unduh").onclick = () => $("kanvas").toBlob(blob => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = ($("nama").value.trim() || "foto-menu") + ".jpg";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}, "image/jpeg", 0.92);
+
+$("foto").onchange = () => {
+  const file = $("foto").files[0];
+  if (file) muatFoto(URL.createObjectURL(file), true);
 };
-const info = t => $("pesan").textContent = t;
 
 function kosongkan() {
   idEdit = null;
   $("form").reset();
   $("gambar").value = "";
+  urutan++;
   foto = null;
+  fotoBerubah = false;
   $("potong").hidden = true;
   $("judul").textContent = "Tambah menu";
 }
@@ -118,9 +136,11 @@ async function muat() {
     const edit = document.createElement("button");
     edit.textContent = "Edit";
     edit.onclick = () => {
+      kosongkan();
       idEdit = m.id;
       KOLOM.forEach(k => $(k).value = m[k] ?? "");
       $("judul").textContent = "Edit " + m.nama;
+      muatFoto(m.gambar.startsWith("http") ? m.gambar : `img/${m.gambar}.jpg`, false);
       $("judul").scrollIntoView();
     };
     const hapus = document.createElement("button");
@@ -151,7 +171,7 @@ $("form").onsubmit = async e => {
   const isi = Object.fromEntries(KOLOM.map(k => [k, $(k).value.trim()]));
   isi.harga = Number(isi.harga);
   if (!foto && !isi.gambar) return info("Pilih foto menu dulu.");
-  if (foto) {
+  if (foto && fotoBerubah) {
     info("Mengunggah foto...");
     const blob = await new Promise(r => $("kanvas").toBlob(r, "image/jpeg", 0.88));
     const nama = `${Date.now()}.jpg`;
