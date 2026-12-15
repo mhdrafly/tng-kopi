@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin Menu TNG</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;background:#8f9069;color:#1d1a16;margin:0;padding:14px}
+main{max-width:640px;margin:auto;background:#fff;padding:20px;border-radius:12px}
+input,select,button{font:inherit;width:100%;padding:10px;margin-bottom:10px;border:1px solid #bbb;border-radius:8px}
+button{background:#1d1a16;color:#fff;cursor:pointer}
+li{display:flex;gap:8px;align-items:center;border-bottom:1px solid #ddd;padding:8px 0}
+li span{flex:1}
+li button{width:auto;margin:0}
+ul{list-style:none;padding:0}
+.hapus{background:#a32b1f}
+#pesan{color:#a32b1f}
+</style>
+</head>
+<body>
+<main>
+<h1>Admin Menu TNG</h1>
+<p id="pesan" role="status"></p>
+
+<form id="login">
+  <input id="email" type="email" placeholder="Email admin" required>
+  <input id="sandi" type="password" placeholder="Password" required>
+  <button>Masuk</button>
+</form>
+
+<section id="panel" hidden>
+  <form id="form">
+    <h2 id="judul">Tambah menu</h2>
+    <select id="kategori"><option value="kopi">Kopi</option><option value="non">Non-Kopi</option></select>
+    <input id="nama" placeholder="Nama menu" required>
+    <input id="deskripsi" placeholder="Deskripsi">
+    <input id="harga" type="number" min="0" placeholder="Harga, contoh 18000" required>
+    <input id="gambar" placeholder="Nama foto di folder img, tanpa .jpg" required>
+    <button>Simpan</button>
+    <button type="button" id="batal">Kosongkan form</button>
+  </form>
+  <ul id="daftar"></ul>
+  <button id="keluar">Keluar</button>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const db = window.supabase.createClient(
+  "https://gtbvsuzhibcnopbowqds.supabase.co",
+  "sb_publishable_axDulp_OLntU04L8G3JMkA_jZl-yM-k",
+  { auth: { storageKey: "tng-admin" } }
+);
+const $ = id => document.getElementById(id);
+const KOLOM = ["kategori","nama","deskripsi","harga","gambar"];
+let idEdit = null;
+const info = t => $("pesan").textContent = t;
+
+function kosongkan() {
+  idEdit = null;
+  $("form").reset();
+  $("judul").textContent = "Tambah menu";
+}
+
+async function tampil(masuk) {
+  $("login").hidden = masuk;
+  $("panel").hidden = !masuk;
+  if (masuk) await muat();
+}
+
+async function muat() {
+  const { data, error } = await db.from("menu").select("*").order("id");
+  if (error) return info(error.message);
+  $("daftar").replaceChildren(...data.map(m => {
+    const li = document.createElement("li");
+    const teks = document.createElement("span");
+    teks.textContent = `${m.nama} (Rp ${m.harga.toLocaleString("id-ID")})`;
+    const edit = document.createElement("button");
+    edit.textContent = "Edit";
+    edit.onclick = () => {
+      idEdit = m.id;
+      KOLOM.forEach(k => $(k).value = m[k] ?? "");
+      $("judul").textContent = "Edit " + m.nama;
+      $("judul").scrollIntoView();
+    };
+    const hapus = document.createElement("button");
+    hapus.textContent = "Hapus";
+    hapus.className = "hapus";
+    hapus.onclick = async () => {
+      if (!confirm(`Hapus ${m.nama}?`)) return;
+      const { data, error } = await db.from("menu").delete().eq("id", m.id).select();
+      info(error ? error.message : data.length ? "Menu dihapus." : "Gagal: akun ini bukan admin.");
+      kosongkan();
+      muat();
+    };
+    li.append(teks, edit, hapus);
+    return li;
+  }));
+}
+
+$("login").onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await db.auth.signInWithPassword({ email: $("email").value, password: $("sandi").value });
+  if (error) return info("Gagal masuk: " + error.message);
+  info("");
+  tampil(true);
+};
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const isi = Object.fromEntries(KOLOM.map(k => [k, $(k).value.trim()]));
+  isi.harga = Number(isi.harga);
+  const q = idEdit ? db.from("menu").update(isi).eq("id", idEdit) : db.from("menu").insert(isi);
+  const { data, error } = await q.select();
+  if (error) return info("Gagal: " + error.message);
+  if (!data.length) return info("Gagal: akun ini bukan admin.");
+  info("Menu tersimpan.");
+  kosongkan();
+  muat();
+};
+
+$("batal").onclick = kosongkan;
+$("keluar").onclick = async () => { await db.auth.signOut(); tampil(false); };
+db.auth.getSession().then(({ data }) => tampil(!!data.session));
+</script>
+</body>
+</html>
