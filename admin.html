@@ -37,7 +37,14 @@ ul{list-style:none;padding:0}
     <input id="nama" placeholder="Nama menu" required>
     <input id="deskripsi" placeholder="Deskripsi">
     <input id="harga" type="number" min="0" placeholder="Harga, contoh 18000" required>
-    <input id="gambar" placeholder="Nama foto di folder img, tanpa .jpg" required>
+    <input id="gambar" type="hidden">
+    <label>Foto menu <input id="foto" type="file" accept="image/*"></label>
+    <div id="potong" hidden>
+      <canvas id="kanvas" width="420" height="600" style="width:210px;display:block;margin:0 auto 10px;border:1px dashed #888"></canvas>
+      <label>Perbesar <input id="zoom" type="range" min="1" max="4" step="0.01" value="1"></label>
+      <label>Geser kiri-kanan <input id="gx" type="range" min="0" max="100" value="50"></label>
+      <label>Geser atas-bawah <input id="gy" type="range" min="0" max="100" value="50"></label>
+    </div>
     <button>Simpan</button>
     <button type="button" id="batal">Kosongkan form</button>
   </form>
@@ -55,12 +62,43 @@ const db = window.supabase.createClient(
 );
 const $ = id => document.getElementById(id);
 const KOLOM = ["kategori","nama","deskripsi","harga","gambar"];
-let idEdit = null;
+let idEdit = null, foto = null;
+
+function gambarPotongan() {
+  if (!foto) return;
+  const k = $("kanvas"), c = k.getContext("2d");
+  const skala = Math.max(k.width / foto.width, k.height / foto.height) * $("zoom").value;
+  const w = foto.width * skala, h = foto.height * skala;
+  c.fillStyle = "#fff";
+  c.fillRect(0, 0, k.width, k.height);
+  c.drawImage(foto, (k.width - w) * $("gx").value / 100, (k.height - h) * $("gy").value / 100, w, h);
+}
+["zoom","gx","gy"].forEach(id => $(id).oninput = gambarPotongan);
+
+$("foto").onchange = () => {
+  const file = $("foto").files[0];
+  foto = null;
+  $("potong").hidden = true;
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    foto = img;
+    $("zoom").value = 1; $("gx").value = 50; $("gy").value = 50;
+    $("potong").hidden = false;
+    gambarPotongan();
+    URL.revokeObjectURL(img.src);
+  };
+  img.onerror = () => info("Foto tidak bisa dibaca. Pakai JPG atau PNG.");
+  img.src = URL.createObjectURL(file);
+};
 const info = t => $("pesan").textContent = t;
 
 function kosongkan() {
   idEdit = null;
   $("form").reset();
+  $("gambar").value = "";
+  foto = null;
+  $("potong").hidden = true;
   $("judul").textContent = "Tambah menu";
 }
 
@@ -112,6 +150,15 @@ $("form").onsubmit = async e => {
   e.preventDefault();
   const isi = Object.fromEntries(KOLOM.map(k => [k, $(k).value.trim()]));
   isi.harga = Number(isi.harga);
+  if (!foto && !isi.gambar) return info("Pilih foto menu dulu.");
+  if (foto) {
+    info("Mengunggah foto...");
+    const blob = await new Promise(r => $("kanvas").toBlob(r, "image/jpeg", 0.88));
+    const nama = `${Date.now()}.jpg`;
+    const up = await db.storage.from("menu").upload(nama, blob, { contentType: "image/jpeg" });
+    if (up.error) return info("Gagal unggah foto: " + up.error.message);
+    isi.gambar = db.storage.from("menu").getPublicUrl(nama).data.publicUrl;
+  }
   const q = idEdit ? db.from("menu").update(isi).eq("id", idEdit) : db.from("menu").insert(isi);
   const { data, error } = await q.select();
   if (error) return info("Gagal: " + error.message);
