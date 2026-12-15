@@ -15,7 +15,7 @@ header{text-align:center;padding:40px 0 24px}
 h2{text-align:center;font-style:italic;font-size:2.2rem;margin:36px auto 20px;border-bottom:1px solid #8f9069;width:200px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:28px 20px}
 article{display:flex;gap:14px;align-items:center}
-article img{width:105px;height:150px;object-fit:contain;mix-blend-mode:multiply}
+article img{width:105px;height:150px;object-fit:contain;flex-shrink:0;mix-blend-mode:multiply}
 article p{font-size:.92rem;margin:4px 0 8px}
 .harga{font-weight:700;color:#5a3618}
 button,.wa{font:700 .9rem 'DM Sans',sans-serif;background:#1d1a16;color:#fff;border:0;border-radius:99px;padding:8px 16px;cursor:pointer;text-decoration:none}
@@ -65,7 +65,7 @@ async function muatMenu() {
     status(MENU.length ? "" : "Menu masih kosong. Cek tabel menu dan izin bacanya di Supabase.");
     MENU.forEach((m, i) => {
       document.getElementById("g-" + m.kategori).insertAdjacentHTML("beforeend",
-        `<article><img src="img/${m.gambar}.jpg" alt="${m.nama}"><div><h3>${m.nama}</h3><p>${m.deskripsi}</p>
+        `<article><img src="${m.gambar.startsWith("http") ? m.gambar : `img/${m.gambar}.jpg`}" alt="${m.nama}"><div><h3>${m.nama}</h3><p>${m.deskripsi}</p>
          <span class="harga">${rp(m.harga)}</span>
          <div class="qty"><button onclick="ubah(${i},-1)" aria-label="Kurangi ${m.nama}">−</button>
          <b id="q${i}">0</b><button onclick="ubah(${i},1)" aria-label="Tambah ${m.nama}">+</button></div></div></article>`);
